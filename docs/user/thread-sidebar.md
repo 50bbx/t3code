@@ -77,6 +77,23 @@ same option is **Group Threads by Worktree**.
 A worktree holding a single thread gets no header, so a list of one-off worktrees
 stays as compact as it is today.
 
+When a worktree holds more than one thread, opening any of them shows the others
+as tabs above the conversation, so moving around one workspace does not mean a
+trip back to the sidebar. Tabs stay in creation order: new threads join on the
+right and agent activity never reshuffles them. Threads in the project's own
+checkout get no tabs — every thread without a worktree shares it, which is a
+list rather than a workspace.
+
+Each tab has a close control that settles the thread, so a closed tab leaves the
+strip the same way settled work leaves the active list — the conversation is
+kept, and **Un-settle thread** brings it back. Closing the tab you are looking
+at moves you to the neighbouring one.
+
+The **+** at the end of the strip starts another thread in the same worktree,
+keeping its branch rather than your new-thread defaults. `chat.newInWorktree`
+does the same from the keyboard, in any worktree thread, whether or not the strip
+is showing. Rebind it in **Settings → Keybindings**.
+
 Grouping regroups the active list without resorting it: a worktree appears where
 its topmost thread already sat, so recency and your saved order still decide
 what is on top. Pinned threads and the snoozed and settled shelves keep their

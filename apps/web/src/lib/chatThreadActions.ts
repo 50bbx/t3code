@@ -100,3 +100,31 @@ export async function startNewThreadFromContext(
   await context.handleNewThread(projectRef);
   return true;
 }
+
+/**
+ * A new thread in a worktree that already exists. The counterpart to
+ * startNewThreadFromContext: that one deliberately resets branch, worktree and
+ * env mode to the user's defaults, while this one is the explicit "another
+ * thread in *this* workspace" affordance, so all three travel with it.
+ *
+ * Passing an existing worktreePath in worktree mode is what keeps the first
+ * turn from cutting a fresh worktree (see baseBranchForWorktree in ChatView).
+ */
+export async function startNewThreadInWorktree(input: {
+  readonly thread: ThreadContextLike & {
+    readonly worktreePath: string | null;
+    readonly branch: string | null;
+  };
+  readonly handleNewThread: NewThreadHandler;
+}): Promise<boolean> {
+  const worktreePath = input.thread.worktreePath?.trim();
+  if (!worktreePath) {
+    return false;
+  }
+  await input.handleNewThread(scopeProjectRef(input.thread.environmentId, input.thread.projectId), {
+    worktreePath,
+    envMode: "worktree",
+    branch: input.thread.branch,
+  });
+  return true;
+}

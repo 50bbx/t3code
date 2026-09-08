@@ -60,6 +60,11 @@ shortcut; assign one in **Settings → Keybindings**.
 `chat.newLocal` skips that chooser. Both use your
 [new-thread defaults](./thread-sidebar.md#start-a-thread).
 
+`chat.newInWorktree` starts a thread in the worktree the current thread already
+runs in, keeping its branch instead of your new-thread defaults. It does nothing
+in a thread that runs in the project's own checkout. See
+[Group threads by worktree](./thread-sidebar.md#group-threads-by-worktree).
+
 ## Reserved shortcuts
 
 In the desktop app, `mod+w` closes the focused terminal or the active right-panel

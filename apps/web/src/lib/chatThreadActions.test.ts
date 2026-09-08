@@ -12,6 +12,7 @@ import {
   resolveNewDraftStartFromOrigin,
   resolveNewThreadModelSelectionOverride,
   startNewThreadFromContext,
+  startNewThreadInWorktree,
   type ChatThreadActionContext,
 } from "./chatThreadActions";
 
@@ -167,5 +168,49 @@ describe("chatThreadActions", () => {
 
     expect(didStart).toBe(false);
     expect(handleNewThread).not.toHaveBeenCalled();
+  });
+});
+
+describe("startNewThreadInWorktree", () => {
+  const thread = {
+    environmentId: EnvironmentId.make("environment-1"),
+    projectId: ProjectId.make("project-1"),
+    worktreePath: "/Users/dev/.t3/worktrees/t3code/feature-a",
+    branch: "feature-a",
+  };
+
+  it("pins the new draft to the existing worktree, branch and env mode", async () => {
+    const calls: Array<{ projectRef: unknown; options: unknown }> = [];
+    const started = await startNewThreadInWorktree({
+      thread,
+      handleNewThread: async (projectRef, options) => {
+        calls.push({ projectRef, options });
+      },
+    });
+
+    expect(started).toBe(true);
+    expect(calls).toEqual([
+      {
+        projectRef: { environmentId: "environment-1", projectId: "project-1" },
+        options: {
+          worktreePath: "/Users/dev/.t3/worktrees/t3code/feature-a",
+          envMode: "worktree",
+          branch: "feature-a",
+        },
+      },
+    ]);
+  });
+
+  it("does nothing for a thread in the project's own checkout", async () => {
+    let called = false;
+    const started = await startNewThreadInWorktree({
+      thread: { ...thread, worktreePath: null },
+      handleNewThread: async () => {
+        called = true;
+      },
+    });
+
+    expect(started).toBe(false);
+    expect(called).toBe(false);
   });
 });

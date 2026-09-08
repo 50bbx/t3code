@@ -70,3 +70,52 @@ export function clusterThreadsByWorktree<TThread>(
   }
   return clusters;
 }
+
+interface WorktreeSiblingThread {
+  readonly id: string;
+  readonly environmentId: string;
+  readonly worktreePath: string | null | undefined;
+  readonly createdAt: string;
+  readonly archivedAt?: string | null | undefined;
+  readonly settledOverride?: "settled" | "active" | null | undefined;
+}
+
+/**
+ * The threads that share the active thread's worktree, including it, oldest
+ * first — empty when the thread runs in the project's own checkout or is the
+ * only thread in its worktree.
+ *
+ * Creation order, not activity order: these render as tabs, and a tab that
+ * moves when an agent replies is a tab you cannot aim at. New threads append
+ * on the right and stay put. The project checkout is deliberately excluded —
+ * every thread without a worktree shares it, which is a list, not a workspace.
+ *
+ * Settled threads drop out, so settling is what closing a tab means. The
+ * active thread is the one exception: it stays until you navigate away, or
+ * closing the tab you are looking at would leave the strip without it.
+ */
+export function selectWorktreeSiblingThreads<TThread extends WorktreeSiblingThread>(input: {
+  readonly threads: ReadonlyArray<TThread>;
+  readonly activeThread: WorktreeSiblingThread;
+}): ReadonlyArray<TThread> {
+  const worktreePath = input.activeThread.worktreePath?.trim();
+  if (!worktreePath) {
+    return [];
+  }
+  const target = normalizeProjectPathForComparison(worktreePath);
+  const siblings = input.threads.filter(
+    (thread) =>
+      thread.environmentId === input.activeThread.environmentId &&
+      (thread.archivedAt ?? null) === null &&
+      (thread.settledOverride !== "settled" || thread.id === input.activeThread.id) &&
+      thread.worktreePath != null &&
+      normalizeProjectPathForComparison(thread.worktreePath.trim()) === target,
+  );
+  return siblings.length > 1
+    ? siblings.toSorted(
+        (left, right) =>
+          Date.parse(left.createdAt) - Date.parse(right.createdAt) ||
+          left.id.localeCompare(right.id),
+      )
+    : [];
+}
