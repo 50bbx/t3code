@@ -18,6 +18,10 @@ import {
   threadWokeAt,
 } from "@t3tools/client-runtime/state/thread-settled";
 import { resolveSettledThreadTimestamp } from "@t3tools/client-runtime/state/thread-sort";
+import {
+  clusterThreadsByWorktree,
+  deriveThreadWorktreeGroup,
+} from "@t3tools/client-runtime/state/thread-worktree-grouping";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import {
   parseScopedThreadKey,
@@ -42,6 +46,7 @@ import {
   CircleCheckIcon,
   CircleDashedIcon,
   ClockIcon,
+  FolderGit2Icon,
   FolderIcon,
   FolderPlusIcon,
   GitBranchIcon,
@@ -291,6 +296,7 @@ function WorkingDuration(props: { startedAt: string | null }) {
 }
 
 const EMPTY_PROVIDER_ENTRIES: ReadonlyMap<string, ProviderInstanceEntry> = new Map();
+const EMPTY_WORKTREE_HEADERS: ReadonlyMap<string, string> = new Map();
 // Collapsed shelves share one empty list so a route change alone does not
 // give the sidebar list a new identity.
 const EMPTY_THREADS: readonly EnvironmentThreadShell[] = [];
@@ -968,6 +974,8 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: {
   environmentMachine: EnvironmentMachineKind;
   project: EnvironmentProject | null;
   projectDisplayName: string | null;
+  /** Worktree this row opens a group for, when thread grouping is on. */
+  worktreeGroupLabel?: string | null | undefined;
   providerEntryByInstanceId: ReadonlyMap<string, ProviderInstanceEntry>;
   timestampFormat: TimestampFormat;
   onThreadClick: (event: ReactMouseEvent, threadRef: ScopedThreadRef) => void;
@@ -1689,6 +1697,9 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: {
   }
 
   const diff = latestTurnDiff(thread);
+  // The header rides inside the row it opens, so the sortable list keeps one
+  // item per thread and the drag preview keeps measuring real row heights.
+  const worktreeGroupLabel = props.worktreeGroupLabel ?? null;
 
   return (
     <li
@@ -1697,10 +1708,20 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: {
       {...(fileDropHandlers ?? {})}
       className={cn(
         // Matches the h-[4.875rem] content box; the py-0.5 padding is added on top.
-        "list-none py-0.5 [content-visibility:auto] [contain-intrinsic-size:auto_78px]",
+        "list-none py-0.5 [content-visibility:auto]",
+        worktreeGroupLabel === null
+          ? "[contain-intrinsic-size:auto_78px]"
+          : "[contain-intrinsic-size:auto_102px]",
         sortable?.isDragging && "relative z-20",
       )}
     >
+      {worktreeGroupLabel === null ? null : (
+        <div className="mx-0.5 flex h-6 items-center gap-2 pt-0.5 text-xs font-medium text-sidebar-muted-foreground/60">
+          <FolderGit2Icon aria-hidden className="size-3 shrink-0" />
+          <span className="min-w-0 shrink truncate">{worktreeGroupLabel}</span>
+          <span aria-hidden className="h-px min-w-2 flex-1 bg-sidebar-border/60" />
+        </div>
+      )}
       <Tooltip disabled={snoozeMenuOpen || sortable?.isDragging}>
         <TooltipTrigger
           render={
@@ -2091,6 +2112,8 @@ export default function Sidebar() {
   const confirmThreadDelete = useClientSettings((s) => s.confirmThreadDelete);
   const confirmThreadArchive = useClientSettings((s) => s.confirmThreadArchive);
   const sidebarProjectSortOrder = useClientSettings((s) => s.sidebarProjectSortOrder);
+  const groupThreadsByWorktree =
+    useClientSettings((s) => s.sidebarThreadGroupingMode) === "worktree";
   const timestampFormat = useClientSettings((s) => s.timestampFormat);
   const projectGroupingSettings = useClientSettings(selectProjectGroupingSettings);
   const {
@@ -2289,6 +2312,20 @@ export default function Sidebar() {
       ),
     [projectGroups],
   );
+  // Worktree groups key off the LOGICAL project, so the same repository checked
+  // out on two machines keeps one main-checkout group instead of two identically
+  // labeled ones.
+  const projectGroupKeyByProjectKey = useMemo(
+    () =>
+      new Map(
+        projectGroups.flatMap((group) =>
+          group.memberProjects.map(
+            (project) => [`${project.environmentId}:${project.id}`, group.projectKey] as const,
+          ),
+        ),
+      ),
+    [projectGroups],
+  );
 
   const nowMinute = useNowMinute();
   // Snooze wake times are second-precise, so classifying with the quantized
@@ -2460,7 +2497,7 @@ export default function Sidebar() {
     pinnedThreads,
     draggableThreadKeys,
     activeReorderableThreadKeys,
-    activeThreads,
+    activeThreads: unclusteredActiveThreads,
     snoozedThreads,
     settledThreads,
     snoozeNow,
@@ -2562,6 +2599,54 @@ export default function Sidebar() {
       snoozeNow: preciseNow,
     };
   }, [nowMinute, optimisticDrop, scopedProjectKeys, serverConfigs, snoozeWakeTick, threads]);
+
+  // Worktree grouping is a regrouping of the active list, never a different
+  // sort: clusters and rows keep the order recency and manual placement gave
+  // them, so whatever put a thread on top still puts its worktree on top. It
+  // stops at the active section on purpose — pinned rows are hand-arranged, and
+  // the snoozed and settled shelves are parked work, not a working set.
+  const activeWorktreeClusters = useMemo(
+    () =>
+      groupThreadsByWorktree
+        ? clusterThreadsByWorktree(unclusteredActiveThreads, (thread) => {
+            const projectKey = `${thread.environmentId}:${thread.projectId}` as const;
+            return deriveThreadWorktreeGroup({
+              projectKey: projectGroupKeyByProjectKey.get(projectKey) ?? projectKey,
+              projectLabel:
+                projectDisplayNameByKey.get(projectKey) ??
+                projectByKey.get(projectKey)?.title ??
+                "Checkout",
+              worktreePath: thread.worktreePath,
+            });
+          })
+        : null,
+    [
+      groupThreadsByWorktree,
+      projectByKey,
+      projectDisplayNameByKey,
+      projectGroupKeyByProjectKey,
+      unclusteredActiveThreads,
+    ],
+  );
+  const activeThreads = useMemo(
+    () => activeWorktreeClusters?.flatMap((cluster) => cluster.threads) ?? unclusteredActiveThreads,
+    [activeWorktreeClusters, unclusteredActiveThreads],
+  );
+  // Each cluster's first row carries its header, so grouping adds no list items:
+  // the sortable ids, the section markers, and the drag preview are untouched.
+  // A worktree holding a single thread gets no header: the row already names
+  // its branch, and a label per row is the whole list's height for no grouping.
+  const worktreeHeaderByThreadKey = useMemo(() => {
+    if (activeWorktreeClusters === null) return EMPTY_WORKTREE_HEADERS;
+    const headers = new Map<string, string>();
+    for (const cluster of activeWorktreeClusters) {
+      const first = cluster.threads[0];
+      if (first !== undefined && cluster.threads.length > 1) {
+        headers.set(scopedThreadKey(scopeThreadRef(first.environmentId, first.id)), cluster.label);
+      }
+    }
+    return headers;
+  }, [activeWorktreeClusters]);
 
   const threadSearchInputRef = useRef<HTMLInputElement>(null);
   const [threadSearchQuery, setThreadSearchQuery] = useState("");
@@ -4696,6 +4781,11 @@ export default function Sidebar() {
                               projectDisplayNameByKey.get(
                                 `${thread.environmentId}:${thread.projectId}`,
                               ) ?? null
+                            }
+                            worktreeGroupLabel={
+                              section === "active"
+                                ? (worktreeHeaderByThreadKey.get(threadKey) ?? null)
+                                : null
                             }
                             providerEntryByInstanceId={
                               providerEntriesByEnvironment.get(thread.environmentId) ??

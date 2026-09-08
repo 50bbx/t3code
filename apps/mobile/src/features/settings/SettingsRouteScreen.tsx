@@ -34,6 +34,7 @@ import { withNativeGlassHeaderItem } from "../layout/native-glass-header-items";
 import { WorkspaceSidebarToolbar } from "../layout/workspace-sidebar-toolbar";
 import { runtime } from "../../lib/runtime";
 import { mobilePreferencesAtom, updateMobilePreferencesAtom } from "../../state/preferences";
+import { resolveMobileThreadGroupingMode } from "../../state/project-grouping";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useEnvironments } from "../../state/environments";
@@ -545,9 +546,33 @@ function GeneralSettingsSection() {
   return (
     <SettingsSection title="General">
       <SettingsRow icon="folder" label="Project Grouping" target="SettingsProjectGrouping" />
+      <ThreadGroupingSettingsRow />
       <AutoSettleSettingsRows />
       <SettingsRow icon="chart.bar.xaxis" label="Usage" target="SettingsUsage" />
     </SettingsSection>
+  );
+}
+
+/** Device-local, like every other mobile preference: there is no client
+    settings sync, so each device picks its own grouping. */
+function ThreadGroupingSettingsRow() {
+  const preferencesResult = useAtomValue(mobilePreferencesAtom);
+  const savePreferences = useAtomSet(updateMobilePreferencesAtom);
+  const loaded = AsyncResult.isSuccess(preferencesResult) && !preferencesResult.waiting;
+  const mode = AsyncResult.isSuccess(preferencesResult)
+    ? resolveMobileThreadGroupingMode(preferencesResult.value)
+    : "separate";
+  return (
+    <SettingsSwitchRow
+      disabled={!loaded}
+      icon="rectangle.stack"
+      label="Group Threads by Worktree"
+      subtitle="Clusters active threads under the worktree they run in."
+      value={mode === "worktree"}
+      onValueChange={(enabled) =>
+        savePreferences({ threadGroupingMode: enabled ? "worktree" : "separate" })
+      }
+    />
   );
 }
 

@@ -199,6 +199,10 @@
       "types": "./src/state/subagentRuntime.ts",
       "default": "./src/state/subagentRuntime.ts"
     },
+    "./state/thread-worktree-grouping": {
+      "types": "./src/state/threadWorktreeGrouping.ts",
+      "default": "./src/state/threadWorktreeGrouping.ts"
+    },
     "./state/thread-sort": {
       "types": "./src/state/threadSort.ts",
       "default": "./src/state/threadSort.ts"

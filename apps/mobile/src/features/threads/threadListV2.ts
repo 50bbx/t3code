@@ -13,7 +13,11 @@ import {
   resolveSettledThreadTimestamp,
   sortPinnedThreadsByOrderKey,
 } from "@t3tools/client-runtime/state/thread-sort";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import {
+  clusterThreadsByWorktree,
+  deriveThreadWorktreeGroup,
+} from "@t3tools/client-runtime/state/thread-worktree-grouping";
+import type { EnvironmentId, ProjectId, SidebarThreadGroupingMode } from "@t3tools/contracts";
 
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 
@@ -216,6 +220,8 @@ export interface ThreadListV2Item {
   /** Pinned-block row: renders the pin glyph and offers Unpin. */
   readonly pinned: boolean;
   readonly isLast: boolean;
+  /** Worktree this row opens a group for, when thread grouping is on. */
+  readonly worktreeGroupLabel?: string | null | undefined;
 }
 
 export interface ThreadListV2Layout {
@@ -267,9 +273,17 @@ export interface ThreadListV2SettledShelfListItem {
   readonly expanded: boolean;
 }
 
+/** Worktree group header inside the active block. */
+export interface ThreadListV2WorktreeGroupListItem {
+  readonly type: "v2-worktree-group";
+  readonly key: string;
+  readonly label: string;
+}
+
 export type ThreadListV2ListItem =
   | ThreadListV2ThreadListItem
   | ThreadListV2PendingListItem
+  | ThreadListV2WorktreeGroupListItem
   | ThreadListV2SnoozedShelfListItem
   | ThreadListV2SettledShelfListItem;
 
@@ -310,7 +324,20 @@ export function buildThreadListV2ListItems(input: {
   const settledShelfHeaderIndex = input.settledShelfHeaderIndex ?? null;
   const activeEnd = snoozedShelfHeaderIndex ?? settledShelfHeaderIndex ?? threadItems.length;
   const snoozedEnd = settledShelfHeaderIndex ?? threadItems.length;
-  const result: ThreadListV2ListItem[] = [...threadItems.slice(0, activeEnd), ...pendingItems];
+  // A worktree header precedes the row that opens its cluster. Only the active
+  // block carries labels, so the parked shelves are unaffected.
+  const activeItems = threadItems
+    .slice(0, activeEnd)
+    .flatMap((listItem): ThreadListV2ListItem[] => {
+      const label = listItem.type === "v2-thread" ? listItem.item.worktreeGroupLabel : null;
+      return label == null
+        ? [listItem]
+        : [
+            { type: "v2-worktree-group", key: `v2-worktree-group:${listItem.key}`, label },
+            listItem,
+          ];
+    });
+  const result: ThreadListV2ListItem[] = [...activeItems, ...pendingItems];
   if (snoozedShelfHeaderIndex !== null && snoozedCount > 0) {
     result.push({
       type: "v2-snoozed-shelf",
@@ -368,6 +395,12 @@ export function buildThreadListV2Items(input: {
       outbox. Such a thread has work the user is waiting on, so it stays in
       the active block even when the server has settled it. */
   readonly queuedThreadKeys?: ReadonlySet<string>;
+  /** "worktree" clusters the active block by the worktree each thread runs
+      in, first row of a cluster carrying its header. */
+  readonly threadGroupingMode?: SidebarThreadGroupingMode;
+  /** Labels for the project's own checkout, keyed `environmentId:projectId`.
+      Falls back to "Checkout" when a project shell is missing. */
+  readonly projectLabelByProjectKey?: ReadonlyMap<string, string>;
 }): ThreadListV2Layout {
   const now = input.now;
   const pending =
@@ -434,7 +467,31 @@ export function buildThreadListV2Items(input: {
     }
   }
 
-  const orderedActive = applyPendingThreadOrder(sortThreadsForListV2(active), "active", pending);
+  const sortedActive = applyPendingThreadOrder(sortThreadsForListV2(active), "active", pending);
+  // Grouping only regroups the active block: clusters and rows keep the order
+  // recency and manual placement gave them, so whatever put a thread on top
+  // still puts its worktree on top. Parked shelves stay in time order.
+  const activeClusters =
+    input.threadGroupingMode === "worktree"
+      ? clusterThreadsByWorktree(sortedActive, (thread) => {
+          const projectKey = `${thread.environmentId}:${thread.projectId}`;
+          return deriveThreadWorktreeGroup({
+            projectKey,
+            projectLabel: input.projectLabelByProjectKey?.get(projectKey) ?? "Checkout",
+            worktreePath: thread.worktreePath,
+          });
+        })
+      : null;
+  const orderedActive = activeClusters?.flatMap((cluster) => cluster.threads) ?? sortedActive;
+  // A worktree holding a single thread gets no header: the row already names its
+  // branch, and a label per row is the whole list's height for no grouping.
+  const activeGroupLabelByThreadKey = new Map<string, string>();
+  for (const cluster of activeClusters ?? []) {
+    const first = cluster.threads[0];
+    if (first !== undefined && cluster.threads.length > 1) {
+      activeGroupLabelByThreadKey.set(`${first.environmentId}:${first.id}`, cluster.label);
+    }
+  }
   const orderedSnoozed = [...snoozed].sort(
     (left, right) =>
       parseTimestampMs(left.snoozedUntil ?? "") - parseTimestampMs(right.snoozedUntil ?? ""),
@@ -486,6 +543,8 @@ export function buildThreadListV2Items(input: {
       snoozed: false,
       pinned: false,
       isLast: false,
+      worktreeGroupLabel:
+        activeGroupLabelByThreadKey.get(`${thread.environmentId}:${thread.id}`) ?? null,
     });
   }
   const snoozedShelfHeaderIndex = orderedSnoozed.length > 0 ? items.length : null;

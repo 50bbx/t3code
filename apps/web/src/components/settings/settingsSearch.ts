@@ -163,6 +163,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: ["combine matching repositories environments sidebar"],
   },
   {
+    id: "thread-grouping",
+    title: "Thread grouping",
+    to: "/settings/general",
+    searchTerms: ["worktree cluster sidebar threads branch checkout group"],
+  },
+  {
     id: "auto-settle-inactive-threads",
     title: "Auto-settle inactive threads",
     to: "/settings/general",

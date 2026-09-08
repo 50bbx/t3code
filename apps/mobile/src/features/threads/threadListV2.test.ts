@@ -1276,3 +1276,75 @@ describe("mobile move availability", () => {
     expect(assignments![0]!.orderKey < "dd").toBe(true);
   });
 });
+
+describe("worktree thread grouping", () => {
+  // Keyless active rows sort newest-created first, so the base order
+  // interleaves the worktree and the main checkout.
+  const worktreeThreads = [
+    makeThread({
+      id: ThreadId.make("wt-1"),
+      title: "wt-1",
+      worktreePath: "/wt/feature-a",
+      createdAt: "2026-06-04T00:00:00.000Z",
+    }),
+    makeThread({
+      id: ThreadId.make("main-1"),
+      title: "main-1",
+      createdAt: "2026-06-03T00:00:00.000Z",
+    }),
+    makeThread({
+      id: ThreadId.make("wt-2"),
+      title: "wt-2",
+      worktreePath: "/wt/feature-a",
+      createdAt: "2026-06-02T00:00:00.000Z",
+    }),
+  ];
+  const buildItems = (threadGroupingMode: "separate" | "worktree") =>
+    buildThreadListV2Items({
+      threads: worktreeThreads,
+      environmentId: null,
+      searchQuery: "",
+      now: NOW,
+      threadGroupingMode,
+      projectLabelByProjectKey: new Map([[`${environmentId}:project-1`, "t3code"]]),
+    });
+
+  it("leaves the active order alone when grouping is off", () => {
+    const layout = buildItems("separate");
+    expect(layout.items.map((item) => item.thread.id)).toEqual(["wt-1", "main-1", "wt-2"]);
+    expect(layout.items.every((item) => item.worktreeGroupLabel == null)).toBe(true);
+  });
+
+  it("pulls same-worktree threads together without reordering the clusters", () => {
+    const layout = buildItems("worktree");
+    expect(layout.items.map((item) => item.thread.id)).toEqual(["wt-1", "wt-2", "main-1"]);
+  });
+
+  it("labels a shared worktree but leaves a lone thread unlabeled", () => {
+    // main-1 is the only thread in the project's checkout, so it gets no header.
+    expect(buildItems("worktree").items.map((item) => item.worktreeGroupLabel)).toEqual([
+      "feature-a",
+      null,
+      null,
+    ]);
+  });
+
+  it("emits one header list item ahead of each cluster", () => {
+    const layout = buildItems("worktree");
+    const items = buildThreadListV2ListItems({
+      items: layout.items,
+      pendingTasks: [],
+      settledCount: layout.settledCount,
+      settledShelfHeaderIndex: layout.settledShelfHeaderIndex,
+    });
+    expect(
+      items.map((item) =>
+        item.type === "v2-worktree-group"
+          ? `group:${item.label}`
+          : item.type === "v2-thread"
+            ? item.item.thread.id
+            : item.type,
+      ),
+    ).toEqual(["group:feature-a", "wt-1", "wt-2", "main-1"]);
+  });
+});

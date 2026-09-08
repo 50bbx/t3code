@@ -66,6 +66,23 @@ If dragging is unavailable for one environment, update the T3 Code server runnin
 environment. Pinned and active reordering require server support. Threads from older servers keep
 their default order until the server is updated.
 
+## Group threads by worktree
+
+Turn on **Thread grouping** in **Settings → General** to cluster your active
+threads under the worktree each one runs in. Threads that share a worktree share
+a branch and a working tree, so they appear together under its name; threads
+running in the project's own checkout group under the project name. On mobile the
+same option is **Group Threads by Worktree**.
+
+A worktree holding a single thread gets no header, so a list of one-off worktrees
+stays as compact as it is today.
+
+Grouping regroups the active list without resorting it: a worktree appears where
+its topmost thread already sat, so recency and your saved order still decide
+what is on top. Pinned threads and the snoozed and settled shelves keep their
+own order. Dragging a thread into another worktree's rows moves it within its own
+worktree instead, since a thread's worktree comes from the work, not the list.
+
 ## Settle finished work
 
 Choose **Settle thread** from its menu to move finished work out of the active list

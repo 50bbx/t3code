@@ -29,6 +29,7 @@ import { scopedProjectKey, scopedThreadKey } from "../../lib/scopedEntities";
 import { useProjects, useThreadShells } from "../../state/entities";
 import { useThreadSearch } from "../../state/queries";
 import { useThreadListV2Enabled } from "./use-thread-list-v2-enabled";
+import { useMobileThreadGroupingMode } from "../../state/project-grouping";
 import { useThreadListV2ShelfPreferences } from "./use-thread-list-v2-shelf-preferences";
 import { usePendingThreadOrder } from "../../state/thread-order";
 import { environmentServerConfigsAtom } from "../../state/server";
@@ -75,6 +76,7 @@ import {
 import {
   ThreadListV2PendingRow,
   ThreadListV2Row,
+  ThreadListV2SectionDivider,
   ThreadListV2SettledShelfHeader,
   ThreadListV2SnoozedShelfHeader,
 } from "./thread-list-v2-items";
@@ -167,6 +169,7 @@ function ThreadNavigationSidebarPane(
     regenerateThreadTitle,
   } = useThreadListActions();
   const threadListV2Enabled = useThreadListV2Enabled();
+  const threadGroupingMode = useMobileThreadGroupingMode();
   const pendingTasks = usePendingNewTasks();
   const queuedThreadKeys = useQueuedThreadKeys();
   const { openPendingTask, confirmDeletePendingTask } = usePendingTaskListActions();
@@ -535,6 +538,8 @@ function ThreadNavigationSidebarPane(
       snoozedShelfExpanded,
       settledShelfExpanded,
       selectedThreadKey: props.selectedThreadKey ?? null,
+      threadGroupingMode,
+      projectLabelByProjectKey: projectTitleByProjectKey,
     });
   }, [
     pendingOrder,
@@ -551,6 +556,8 @@ function ThreadNavigationSidebarPane(
     settlementEnvironmentIds,
     snoozeEnvironmentIds,
     threadListV2Enabled,
+    threadGroupingMode,
+    projectTitleByProjectKey,
     threads,
     selectedProjectScope,
   ]);
@@ -816,6 +823,9 @@ function ThreadNavigationSidebarPane(
           previous.showPendingDivider === item.showPendingDivider
         );
       }
+      if (previous.type === "v2-worktree-group" && item.type === "v2-worktree-group") {
+        return previous.label === item.label;
+      }
       if (previous.type === "v2-snoozed-shelf" && item.type === "v2-snoozed-shelf") {
         return previous.count === item.count && previous.expanded === item.expanded;
       }
@@ -826,11 +836,13 @@ function ThreadNavigationSidebarPane(
         previous.type === "v2-thread" ||
         previous.type === "v2-show-more" ||
         previous.type === "v2-pending" ||
+        previous.type === "v2-worktree-group" ||
         previous.type === "v2-snoozed-shelf" ||
         previous.type === "v2-settled-shelf" ||
         item.type === "v2-thread" ||
         item.type === "v2-show-more" ||
         item.type === "v2-pending" ||
+        item.type === "v2-worktree-group" ||
         item.type === "v2-snoozed-shelf" ||
         item.type === "v2-settled-shelf"
       ) {
@@ -949,6 +961,8 @@ function ThreadNavigationSidebarPane(
             />
           );
         }
+        case "v2-worktree-group":
+          return <ThreadListV2SectionDivider label={item.label} pane="sidebar" />;
         case "v2-snoozed-shelf":
           return (
             <ThreadListV2SnoozedShelfHeader

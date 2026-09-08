@@ -35,6 +35,7 @@ import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../native/native-glass";
 import { mobilePreferencesAtom, updateMobilePreferencesAtom } from "../../state/preferences";
 import { useThreadSearch } from "../../state/queries";
 import { useThreadListV2Enabled } from "../threads/use-thread-list-v2-enabled";
+import { useMobileThreadGroupingMode } from "../../state/project-grouping";
 import { usePendingThreadOrder } from "../../state/thread-order";
 import { environmentServerConfigsAtom } from "../../state/server";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
@@ -48,6 +49,7 @@ import {
 import {
   ThreadListV2PendingRow,
   ThreadListV2Row,
+  ThreadListV2SectionDivider,
   ThreadListV2SettledShelfHeader,
   ThreadListV2SnoozedShelfHeader,
 } from "../threads/thread-list-v2-items";
@@ -215,6 +217,7 @@ export function HomeScreen(props: HomeScreenProps) {
   >(() => new Map());
   const preferencesResult = useAtomValue(mobilePreferencesAtom);
   const threadListV2Enabled = useThreadListV2Enabled();
+  const threadGroupingMode = useMobileThreadGroupingMode();
   const queuedThreadKeys = useQueuedThreadKeys();
   const savePreferences = useAtomSet(updateMobilePreferencesAtom);
   const openSwipeableRef = useRef<SwipeableMethods | null>(null);
@@ -703,6 +706,8 @@ export function HomeScreen(props: HomeScreenProps) {
       snoozedShelfExpanded,
       settledShelfExpanded,
       selectedThreadKey: null,
+      threadGroupingMode,
+      projectLabelByProjectKey: v2ProjectTitleByProjectKey,
     });
   }, [
     pendingOrder,
@@ -719,6 +724,8 @@ export function HomeScreen(props: HomeScreenProps) {
     props.threads,
     matchedThreadKeys,
     threadListV2Enabled,
+    threadGroupingMode,
+    v2ProjectTitleByProjectKey,
     v2ScopedProjectGroup,
   ]);
   // Re-partition the moment the earliest snooze expires (clamped to the
@@ -800,6 +807,9 @@ export function HomeScreen(props: HomeScreenProps) {
             onDeletePendingTask={props.onDeletePendingTask}
           />
         );
+      }
+      if (item.type === "v2-worktree-group") {
+        return <ThreadListV2SectionDivider label={item.label} />;
       }
       if (item.type === "v2-snoozed-shelf") {
         return (

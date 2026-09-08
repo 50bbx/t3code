@@ -135,9 +135,16 @@ export function createSidebarSortingStrategy(input: {
         }
         continue;
       }
-      if (item.section === "pinned" || item.section === "active")
-        cardHeight ??= rects[index]?.height;
-      else slimHeight ??= rects[index]?.height;
+      if (item.section === "pinned" || item.section === "active") {
+        // The moved row falls back to this height, and worktree group headers
+        // make the row that opens a group taller than the rest. Take the
+        // smallest measured card so a header is never charged to a row that
+        // does not have one.
+        const height = rects[index]?.height;
+        if (input.cardHeight === undefined && height) {
+          cardHeight = Math.min(cardHeight ?? height, height);
+        }
+      } else slimHeight ??= rects[index]?.height;
       if (item.key !== active.key) groups[item.section].push(item);
     }
     // Cards are 4.875rem + 0.25rem padding; slim rows/placeholders are h-9.

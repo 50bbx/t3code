@@ -1,5 +1,5 @@
 import type { ProjectGroupingSettings } from "@t3tools/client-runtime/state/project-grouping";
-import type { SidebarProjectGroupingMode } from "@t3tools/contracts";
+import type { SidebarProjectGroupingMode, SidebarThreadGroupingMode } from "@t3tools/contracts";
 
 import type { Preferences } from "../persistence/mobile-preferences";
 
@@ -30,4 +30,10 @@ export function mobileProjectGroupingModePatch(
     projectGroupingMode: mode,
     projectGroupingEnabled: mode !== "separate",
   };
+}
+
+export function resolveMobileThreadGroupingMode(
+  preferences: Preferences,
+): SidebarThreadGroupingMode {
+  return preferences.threadGroupingMode ?? "separate";
 }
