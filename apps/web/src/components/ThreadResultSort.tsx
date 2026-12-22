@@ -1,30 +1,59 @@
-import { T, useGT } from "gt-react";
+import { useGT } from "gt-react";
+import { ArrowDownUpIcon } from "lucide-react";
 import type { ThreadResultOrder } from "./CommandPalette.logic";
+import { SidebarHeaderIconButton } from "./sidebar/SidebarThreadHeader";
+import { Button } from "./ui/button";
+import {
+  Menu,
+  MenuTrigger,
+  MenuPopup,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuRadioItemIndicator,
+} from "./ui/menu";
 
 export function ThreadResultSort({
   value,
   onChange,
+  sidebar = false,
 }: {
   value: ThreadResultOrder;
   onChange: (order: ThreadResultOrder) => void;
+  sidebar?: boolean;
 }) {
   const gt = useGT();
+  const label = gt`Sort threads`;
+  const labels = {
+    relevance: gt`Best match`,
+    newest: gt`Newest first`,
+    oldest: gt`Oldest first`,
+    title: gt`Title A–Z`,
+  } satisfies Record<ThreadResultOrder, string>;
   return (
-    <label className="flex items-center justify-end gap-2 px-2 py-1 text-xs text-muted-foreground">
-      <T>Sort threads</T>
-      <select
-        className="cursor-pointer rounded border bg-background px-2 py-1 text-foreground"
-        value={value}
-        onKeyDown={(event) => event.stopPropagation()}
-        onChange={(event) => {
-          onChange(event.target.value as ThreadResultOrder);
-        }}
+    <Menu>
+      <MenuTrigger
+        render={
+          sidebar ? (
+            <SidebarHeaderIconButton label={label} />
+          ) : (
+            <Button size="icon-sm" variant="ghost-muted" aria-label={label} title={label} />
+          )
+        }
       >
-        <option value="relevance">{gt`Best match`}</option>
-        <option value="newest">{gt`Newest first`}</option>
-        <option value="oldest">{gt`Oldest first`}</option>
-        <option value="title">{gt`Title A–Z`}</option>
-      </select>
-    </label>
+        <ArrowDownUpIcon aria-hidden className="size-4" />
+      </MenuTrigger>
+      <MenuPopup align="end">
+        <MenuRadioGroup value={value} onValueChange={(next) => onChange(next as ThreadResultOrder)}>
+          {(Object.keys(labels) as ThreadResultOrder[]).map((order) => (
+            <MenuRadioItem key={order} value={order} closeOnClick>
+              <span className="flex items-center justify-between gap-3">
+                {labels[order]}
+                <MenuRadioItemIndicator />
+              </span>
+            </MenuRadioItem>
+          ))}
+        </MenuRadioGroup>
+      </MenuPopup>
+    </Menu>
   );
 }

@@ -3109,6 +3109,7 @@ function OpenCommandPaletteDialog(props: {
   } else if (isBrowsing || workspaceFolder !== null) {
     displayedGroups = isBrowsing && !relativePathNeedsActiveProject ? browseGroups : [];
   }
+  const showSortControl = showThreadOrder && displayedGroups === filteredGroups;
   const resultRows = buildCommandPaletteRows(displayedGroups);
   const autoHighlightsFirstRow =
     !isBrowsing && !isRemoteProjectCloneFlow && newProjectFlow === null;
@@ -3700,7 +3701,20 @@ function OpenCommandPaletteDialog(props: {
       autoHighlight={autoHighlightsFirstRow ? "always" : false}
       footerActionLabel={footerActionLabel}
       footerTrailing={footerTrailing}
-      inputAccessory={inputAccessory}
+      inputAccessory={
+        inputAccessory ??
+        (showSortControl ? (
+          <div className="absolute right-3 top-1/2 -translate-y-1/2">
+            <ThreadResultSort
+              value={threadOrder}
+              onChange={(order) => {
+                setThreadOrder(order);
+                void resultListRef.current?.scrollToOffset({ offset: 0, animated: false });
+              }}
+            />
+          </div>
+        ) : null)
+      }
       inputProps={{
         className:
           hasHighlightedNewProjectItem || workspaceFolder !== null
@@ -3712,7 +3726,9 @@ function OpenCommandPaletteDialog(props: {
                     willCreateProjectPath,
                     hasHighlightedBrowseItem,
                   })
-                : undefined,
+                : showSortControl
+                  ? "*:data-[slot=autocomplete-input]:pr-12!"
+                  : undefined,
         placeholder: inputPlaceholder,
         "aria-describedby": inputAccessory ? submitButtonId : undefined,
         ...(isBrowsing ? { dir: "ltr" } : {}),
@@ -3792,15 +3808,6 @@ function OpenCommandPaletteDialog(props: {
         <div role="status" className="px-4 py-3 text-sm text-muted-foreground">
           <T>Loading folders...</T>
         </div>
-      ) : null}
-      {showThreadOrder && displayedGroups === filteredGroups ? (
-        <ThreadResultSort
-          value={threadOrder}
-          onChange={(order) => {
-            setThreadOrder(order);
-            void resultListRef.current?.scrollToOffset({ offset: 0, animated: false });
-          }}
-        />
       ) : null}
       <CommandPaletteThreadQueryContext value={threadSearchQuery}>
         <CommandPaletteVirtualizedResults

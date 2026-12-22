@@ -3789,6 +3789,20 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             }}
           >
             <SidebarThreadHeader
+              sortControl={
+                isSearchingThreads && threadSearchResults.length > 0 ? (
+                  <ThreadResultSort
+                    sidebar
+                    value={threadOrder}
+                    onChange={(order) => {
+                      setThreadOrder(order);
+                      setSearchHighlightKey(null);
+                      setScrollActiveSearchResult(true);
+                      threadSearchInputRef.current?.focus();
+                    }}
+                  />
+                ) : null
+              }
               hasProjects={projects.length > 0 || excludedIds.length > 0}
               projectScope={
                 <SidebarProjectScopeMenu
@@ -3823,17 +3837,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               activeSearchResultIndex={activeSearchResultIndex}
               onClearSearch={clearThreadSearch}
             />
-            {isSearchingThreads && threadSearchResults.length > 0 ? (
-              <ThreadResultSort
-                value={threadOrder}
-                onChange={(order) => {
-                  setThreadOrder(order);
-                  setSearchHighlightKey(null);
-                  setScrollActiveSearchResult(true);
-                  threadSearchInputRef.current?.focus();
-                }}
-              />
-            ) : null}
           </SidebarGroup>
         }
       >
