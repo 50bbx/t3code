@@ -1,3 +1,4 @@
+import { ThreadResultSort } from "./ThreadResultSort";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { type MessageResolver } from "../i18n/messages";
@@ -3793,23 +3794,13 @@ function OpenCommandPaletteDialog(props: {
         </div>
       ) : null}
       {showThreadOrder && displayedGroups === filteredGroups ? (
-        <label className="flex items-center justify-end gap-2 px-4 py-1 text-xs text-muted-foreground">
-          <T>Sort threads</T>
-          <select
-            className="cursor-pointer rounded border bg-background px-2 py-1 text-foreground"
-            value={threadOrder}
-            onKeyDown={(event) => event.stopPropagation()}
-            onChange={(event) => {
-              setThreadOrder(event.target.value as ThreadResultOrder);
-              void resultListRef.current?.scrollToOffset({ offset: 0, animated: false });
-            }}
-          >
-            <option value="relevance">{gt`Best match`}</option>
-            <option value="newest">{gt`Newest first`}</option>
-            <option value="oldest">{gt`Oldest first`}</option>
-            <option value="title">{gt`Title A–Z`}</option>
-          </select>
-        </label>
+        <ThreadResultSort
+          value={threadOrder}
+          onChange={(order) => {
+            setThreadOrder(order);
+            void resultListRef.current?.scrollToOffset({ offset: 0, animated: false });
+          }}
+        />
       ) : null}
       <CommandPaletteThreadQueryContext value={threadSearchQuery}>
         <CommandPaletteVirtualizedResults

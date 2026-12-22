@@ -1,3 +1,5 @@
+import { ThreadResultSort } from "./ThreadResultSort";
+import type { ThreadResultOrder } from "./CommandPalette.logic";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { type M, msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { useSearchQueryHistoryStore } from "../searchQueryHistoryStore";
@@ -47,7 +49,11 @@ import {
   THREAD_LIST_SETTLED_INITIAL_COUNT,
   THREAD_LIST_SETTLED_PAGE_COUNT,
 } from "@t3tools/client-runtime/state/thread-list";
-import { activeSortKeys, sortSettledThreads } from "@t3tools/client-runtime/state/thread-sort";
+import {
+  resolveThreadActivityTimestamp,
+  activeSortKeys,
+  sortSettledThreads,
+} from "@t3tools/client-runtime/state/thread-sort";
 import {
   pinnedThreadsByGroup,
   threadGroupPinTargets,
@@ -1602,7 +1608,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       // Keep the unvirtualized sidebar search list bounded when a query matches a large project name.
       titleLimit: 50,
     });
+  const [threadOrder, setThreadOrder] = useState<ThreadResultOrder>("relevance");
   const threadSearchResults = [...threadTitleResults, ...threadContentResults];
+  if (threadOrder !== "relevance") {
+    threadSearchResults.sort((a, b) => {
+      if (threadOrder === "title") return a.title.localeCompare(b.title);
+      const delta =
+        Date.parse(resolveThreadActivityTimestamp(a) ?? a.createdAt) -
+        Date.parse(resolveThreadActivityTimestamp(b) ?? b.createdAt);
+      return threadOrder === "oldest" ? delta : -delta;
+    });
+  }
   // Only rows listed for their messages show one, and open find on it.
   const threadSearchMatchByKey = new Map(
     threadContentResults.flatMap((thread) => {
@@ -3807,6 +3823,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               activeSearchResultIndex={activeSearchResultIndex}
               onClearSearch={clearThreadSearch}
             />
+            {isSearchingThreads && threadSearchResults.length > 0 ? (
+              <ThreadResultSort
+                value={threadOrder}
+                onChange={(order) => {
+                  setThreadOrder(order);
+                  setSearchHighlightKey(null);
+                  setScrollActiveSearchResult(true);
+                  threadSearchInputRef.current?.focus();
+                }}
+              />
+            ) : null}
           </SidebarGroup>
         }
       >
