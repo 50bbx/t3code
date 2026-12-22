@@ -2302,10 +2302,7 @@ function OpenCommandPaletteDialog(props: {
   );
   // Jump shortcuts number the project rows as shown, so a pin cannot move a number to another row.
   const [threadOrder, setThreadOrder] = useState<ThreadResultOrder>("relevance");
-  const showThreadOrder =
-    threadSearchQuery.trim() !== "" &&
-    !isLinkedThreadSearch &&
-    searchedGroups.some((group) => group.value.startsWith("threads-"));
+  const showThreadOrder = threadSearchQuery.trim() !== "" && !isLinkedThreadSearch;
   const orderedGroups = showThreadOrder
     ? sortThreadResults(searchedGroups, threadOrder, messages)
     : searchedGroups;

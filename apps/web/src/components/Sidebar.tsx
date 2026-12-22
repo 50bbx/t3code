@@ -3790,7 +3790,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           >
             <SidebarThreadHeader
               sortControl={
-                isSearchingThreads && threadSearchResults.length > 0 ? (
+                isSearchingThreads ? (
                   <ThreadResultSort
                     sidebar
                     value={threadOrder}
