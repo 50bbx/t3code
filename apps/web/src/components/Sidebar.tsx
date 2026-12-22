@@ -1,5 +1,5 @@
 import { ThreadResultSort } from "./ThreadResultSort";
-import type { ThreadResultOrder } from "./CommandPalette.logic";
+
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { type M, msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { useSearchQueryHistoryStore } from "../searchQueryHistoryStore";
@@ -49,11 +49,7 @@ import {
   THREAD_LIST_SETTLED_INITIAL_COUNT,
   THREAD_LIST_SETTLED_PAGE_COUNT,
 } from "@t3tools/client-runtime/state/thread-list";
-import {
-  resolveThreadActivityTimestamp,
-  activeSortKeys,
-  sortSettledThreads,
-} from "@t3tools/client-runtime/state/thread-sort";
+import { activeSortKeys, sortSettledThreads } from "@t3tools/client-runtime/state/thread-sort";
 import {
   pinnedThreadsByGroup,
   threadGroupPinTargets,
@@ -65,6 +61,8 @@ import {
   threadSearchMatchKey,
   threadSearchSubject,
   type ShownOrder,
+  orderedThreadMatches,
+  type ThreadResultOrder,
 } from "@t3tools/client-runtime/state/thread-search";
 import { foldSearchQuery, rankMessageMatches } from "@t3tools/shared/paletteSearch";
 import { findForMessageMatch, openThreadFindOnQuery } from "./chat/threadFindStore";
@@ -1609,16 +1607,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       titleLimit: 50,
     });
   const [threadOrder, setThreadOrder] = useState<ThreadResultOrder>("relevance");
-  const threadSearchResults = [...threadTitleResults, ...threadContentResults];
-  if (threadOrder !== "relevance") {
-    threadSearchResults.sort((a, b) => {
-      if (threadOrder === "title") return a.title.localeCompare(b.title);
-      const delta =
-        Date.parse(resolveThreadActivityTimestamp(a) ?? a.createdAt) -
-        Date.parse(resolveThreadActivityTimestamp(b) ?? b.createdAt);
-      return threadOrder === "oldest" ? delta : -delta;
-    });
-  }
+  const threadSearchResults = orderedThreadMatches(
+    threadTitleResults,
+    threadContentResults,
+    threadOrder,
+  );
   // Only rows listed for their messages show one, and open find on it.
   const threadSearchMatchByKey = new Map(
     threadContentResults.flatMap((thread) => {

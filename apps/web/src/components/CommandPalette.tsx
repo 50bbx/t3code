@@ -1,3 +1,4 @@
+import { type ThreadResultOrder } from "@t3tools/client-runtime/state/thread-search";
 import { ThreadResultSort } from "./ThreadResultSort";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
@@ -234,7 +235,6 @@ import {
   type CommandPaletteView,
   filterCommandPaletteGroups,
   sortThreadResults,
-  type ThreadResultOrder,
   buildNestedSearchItems,
   filterPinnedBrowseEntries,
   getCommandPaletteInputPlaceholder,

@@ -15,6 +15,8 @@ import {
   type ThreadSearchSubject,
 } from "@t3tools/shared/paletteSearch";
 import {
+  orderThreadResults,
+  type ThreadResultOrder,
   filterSearchableThreads,
   threadSearchSubject,
 } from "@t3tools/client-runtime/state/thread-search";
@@ -607,7 +609,6 @@ function scorePaletteItem(
  * Equal match classes put commands before threads, so "new" runs "New thread".
  * Exact message phrases go after whole names and before weaker matches.
  */
-export type ThreadResultOrder = "relevance" | "newest" | "oldest" | "title";
 
 export function sortThreadResults(
   groups: CommandPaletteGroup[],
@@ -619,11 +620,7 @@ export function sortThreadResults(
   const first = groups.findIndex(isThreadGroup);
   if (first < 0) return groups;
   const items = groups.filter(isThreadGroup).flatMap((group) => group.items);
-  items.sort((a, b) => {
-    if (order === "title") return String(a.title).localeCompare(String(b.title));
-    const delta = Date.parse(a.activityAt ?? "") - Date.parse(b.activityAt ?? "");
-    return order === "oldest" ? delta : -delta;
-  });
+  orderThreadResults(items, order, (item) => item.activityAt ?? "");
   const result = groups.filter((group) => !isThreadGroup(group));
   result.splice(first, 0, { value: "threads-search", label: resolve(msg("Threads")), items });
   return result;

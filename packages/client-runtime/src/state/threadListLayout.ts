@@ -45,7 +45,12 @@ import {
   type ThreadMoveAvailability,
 } from "./threadOrder.ts";
 import type { ThreadListProvider } from "./threadListEnvironments.ts";
-import { filterSearchableThreads, threadSearchMatchKey } from "./threadSearch.ts";
+import {
+  orderedThreadMatches,
+  type ThreadResultOrder,
+  filterSearchableThreads,
+  threadSearchMatchKey,
+} from "./threadSearch.ts";
 import {
   canSnooze,
   effectiveSnoozed,
@@ -1248,6 +1253,7 @@ export function buildThreadListItems(input: {
     readonly projectId: ProjectId;
   }> | null;
   readonly delegatedUnderParent?: ReadonlySet<string>;
+  readonly searchOrder?: ThreadResultOrder | undefined;
   readonly searchQuery: string;
   readonly matchedThreadKeys?: ReadonlySet<string>;
   /** Titles a search also matches, by `environmentId:projectId`; leave scratch projects out. */
@@ -1338,7 +1344,7 @@ export function buildThreadListItems(input: {
     const slim = new Set([...partition.snoozedThreads, ...partition.settledThreads]);
     const snoozedThreads = new Set(partition.snoozedThreads);
     const pinnedThreads = new Set(partition.pinnedThreads);
-    const results = [...titleMatches, ...contentMatches];
+    const results = orderedThreadMatches(titleMatches, contentMatches, input.searchOrder);
     return {
       items: results.map((thread, index) => ({
         thread,

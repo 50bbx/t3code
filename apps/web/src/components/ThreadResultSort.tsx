@@ -1,6 +1,11 @@
-import { useGT } from "gt-react";
+import {
+  type ThreadResultOrder,
+  sortThreadsLabel,
+  threadResultOrders,
+} from "@t3tools/client-runtime/state/thread-search";
+import { useMessages } from "gt-react";
 import { ArrowDownUpIcon } from "lucide-react";
-import type { ThreadResultOrder } from "./CommandPalette.logic";
+
 import { SidebarHeaderIconButton } from "./sidebar/SidebarThreadHeader";
 import { Button } from "./ui/button";
 import {
@@ -21,14 +26,8 @@ export function ThreadResultSort({
   onChange: (order: ThreadResultOrder) => void;
   sidebar?: boolean;
 }) {
-  const gt = useGT();
-  const label = gt`Sort threads`;
-  const labels = {
-    relevance: gt`Best match`,
-    newest: gt`Newest first`,
-    oldest: gt`Oldest first`,
-    title: gt`Title A–Z`,
-  } satisfies Record<ThreadResultOrder, string>;
+  const m = useMessages();
+  const label = m(sortThreadsLabel);
   return (
     <Menu>
       <MenuTrigger
@@ -44,10 +43,10 @@ export function ThreadResultSort({
       </MenuTrigger>
       <MenuPopup align="end">
         <MenuRadioGroup value={value} onValueChange={(next) => onChange(next as ThreadResultOrder)}>
-          {(Object.keys(labels) as ThreadResultOrder[]).map((order) => (
+          {threadResultOrders.map(({ value: order, label: option }) => (
             <MenuRadioItem key={order} value={order} closeOnClick>
               <span className="flex items-center justify-between gap-3">
-                {labels[order]}
+                {m(option)}
                 <MenuRadioItemIndicator />
               </span>
             </MenuRadioItem>
