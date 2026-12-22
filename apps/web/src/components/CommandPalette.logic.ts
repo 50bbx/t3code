@@ -234,6 +234,7 @@ export interface CommandPaletteItem {
   readonly descriptionBelow?: boolean;
   readonly threadContentMatch?: CommandPaletteThreadContentMatch;
   readonly timestamp?: string;
+  readonly activityAt?: string;
   /** Thread rows rank by this, with use history, instead of by `searchTerms`. */
   readonly threadSearch?: ThreadSearchSubject;
   readonly threadRef?: ScopedThreadRef;
@@ -528,6 +529,7 @@ export function buildThreadActionItems<TThread extends BuildThreadActionItemsThr
       ? input.renderDescription(thread, { projectTitle })
       : descriptionParts.join(` · `);
 
+    const activityAt = resolveThreadActivityTimestamp(thread) ?? thread.createdAt;
     return Object.assign(
       {
         kind: "action" as const,
@@ -543,10 +545,8 @@ export function buildThreadActionItems<TThread extends BuildThreadActionItemsThr
         title: thread.title,
         description,
         descriptionBelow: true,
-        timestamp: formatRelativeTimeLabel(
-          resolveThreadActivityTimestamp(thread) ?? thread.createdAt,
-          resolve,
-        ),
+        activityAt,
+        timestamp: formatRelativeTimeLabel(activityAt, resolve),
         icon: input.icon,
       },
       leadingContent ? { titleLeadingContent: leadingContent } : {},
@@ -607,6 +607,28 @@ function scorePaletteItem(
  * Equal match classes put commands before threads, so "new" runs "New thread".
  * Exact message phrases go after whole names and before weaker matches.
  */
+export type ThreadResultOrder = "relevance" | "newest" | "oldest" | "title";
+
+export function sortThreadResults(
+  groups: CommandPaletteGroup[],
+  order: ThreadResultOrder,
+  resolve: MessageResolver = mSource,
+): CommandPaletteGroup[] {
+  if (order === "relevance") return groups;
+  const isThreadGroup = (group: CommandPaletteGroup) => group.value.startsWith("threads-");
+  const first = groups.findIndex(isThreadGroup);
+  if (first < 0) return groups;
+  const items = groups.filter(isThreadGroup).flatMap((group) => group.items);
+  items.sort((a, b) => {
+    if (order === "title") return String(a.title).localeCompare(String(b.title));
+    const delta = Date.parse(a.activityAt ?? "") - Date.parse(b.activityAt ?? "");
+    return order === "oldest" ? delta : -delta;
+  });
+  const result = groups.filter((group) => !isThreadGroup(group));
+  result.splice(first, 0, { value: "threads-search", label: resolve(msg("Threads")), items });
+  return result;
+}
+
 export function filterCommandPaletteGroups(
   input: {
     activeGroups: ReadonlyArray<CommandPaletteGroup>;

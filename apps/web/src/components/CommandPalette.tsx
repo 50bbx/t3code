@@ -232,6 +232,8 @@ import {
   type CommandPaletteSubmenuItem,
   type CommandPaletteView,
   filterCommandPaletteGroups,
+  sortThreadResults,
+  type ThreadResultOrder,
   buildNestedSearchItems,
   filterPinnedBrowseEntries,
   getCommandPaletteInputPlaceholder,
@@ -2298,7 +2300,15 @@ function OpenCommandPaletteDialog(props: {
     messages,
   );
   // Jump shortcuts number the project rows as shown, so a pin cannot move a number to another row.
-  const filteredGroups = searchedGroups.map((group) => {
+  const [threadOrder, setThreadOrder] = useState<ThreadResultOrder>("relevance");
+  const showThreadOrder =
+    threadSearchQuery.trim() !== "" &&
+    !isLinkedThreadSearch &&
+    searchedGroups.some((group) => group.value.startsWith("threads-"));
+  const orderedGroups = showThreadOrder
+    ? sortThreadResults(searchedGroups, threadOrder, messages)
+    : searchedGroups;
+  const filteredGroups = orderedGroups.map((group) => {
     if (group.value !== NEW_THREAD_IN_GROUP) return group;
     const jumpItems = new Map(
       enumerateCommandPaletteItems(
@@ -3781,6 +3791,25 @@ function OpenCommandPaletteDialog(props: {
         <div role="status" className="px-4 py-3 text-sm text-muted-foreground">
           <T>Loading folders...</T>
         </div>
+      ) : null}
+      {showThreadOrder && displayedGroups === filteredGroups ? (
+        <label className="flex items-center justify-end gap-2 px-4 py-1 text-xs text-muted-foreground">
+          <T>Sort threads</T>
+          <select
+            className="cursor-pointer rounded border bg-background px-2 py-1 text-foreground"
+            value={threadOrder}
+            onKeyDown={(event) => event.stopPropagation()}
+            onChange={(event) => {
+              setThreadOrder(event.target.value as ThreadResultOrder);
+              void resultListRef.current?.scrollToOffset({ offset: 0, animated: false });
+            }}
+          >
+            <option value="relevance">{gt`Best match`}</option>
+            <option value="newest">{gt`Newest first`}</option>
+            <option value="oldest">{gt`Oldest first`}</option>
+            <option value="title">{gt`Title A–Z`}</option>
+          </select>
+        </label>
       ) : null}
       <CommandPaletteThreadQueryContext value={threadSearchQuery}>
         <CommandPaletteVirtualizedResults
