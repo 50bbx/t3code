@@ -14486,6 +14486,8 @@
   "97c62fbe95afd1cf": "Mostrar primero la actividad más reciente",
   "d17f0d32825215a6": "Más recientes primero",
   "fec209115d4b4c5c": "Más antiguas primero",
+  "6c21bb8a01b8c9ff": "Título A–Z",
+  "4cd343414fdf5bba": "Ordenar hilos",
   "23858658171de9af": [
     "No se encontró la ",
     [
@@ -23482,6 +23484,7 @@
   "d1f5354a78226035": "Este hilo está en su propia ventana",
   "8f854df0cff4fba4": "Traer de vuelta aquí",
   "42b160509203f90d": "Mostrar ventana",
+  "222a33217f2128a2": "Mejor coincidencia",
   "4e4aef4304d3d46b": "Volver a la ventana principal",
   "fdce7a834dd0dc4e": "Abrir en ventana independiente",
   "1fc9a5b50f2757e7": "No se pudo abrir la ventana del hilo",
